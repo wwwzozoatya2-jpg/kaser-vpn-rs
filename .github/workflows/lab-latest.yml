@@ -1,0 +1,66 @@
+name: Kaser Lab latest channel
+
+# Recovery path for the `latest` channel the installed Lab apps read their updates from.
+# It copies an already-built tag's APKs into `latest` without rebuilding anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: 'Tag whose APKs become the latest channel'
+        required: true
+        default: 'lab-v0.7'
+      version_code:
+        description: 'versionCode of those APKs'
+        required: true
+        default: '259'
+      version_name:
+        description: 'versionName of those APKs'
+        required: true
+        default: '0.6.2.dev.20c5632'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the APKs from the source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          gh release download "${{ inputs.source_tag }}" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir out
+          ls -l out
+
+      - name: Build the in-app update manifest
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          files = {"arm64-v8a": "KaserLab-arm64.apk", "armeabi-v7a": "KaserLab-arm7.apk", "x86_64": "KaserLab-x86_64.apk"}
+          assets = {}
+          for abi, fn in files.items():
+              path = os.path.join("out", fn)
+              data = open(path, "rb").read()
+              assets[abi] = {"file": fn, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+          manifest = {"channel": "testing", "tag": "latest", "applicationId": "com.kaser.vpn.lab", "versionCode": int(os.environ["VC"]), "versionName": os.environ["VN"], "notes": "Kaser Lab update", "assets": assets}
+          json.dump(manifest, open("out/update.json", "w"), indent=1)
+          print(json.dumps(manifest, indent=1))
+          PY
+
+      - name: Publish to the latest channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kaser Lab (latest, used by in-app updates)" --notes "Always the newest Kaser Lab build. The app reads update.json from here." --prerelease
+          fi
+          gh release upload latest out/*.apk out/update.json --repo "$GITHUB_REPOSITORY" --clobber

@@ -182,5 +182,18 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           gh release create "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --title "Kaser Lab $TAG" --notes "Experimental Rust-core build (clash-rs). Separate app, installs next to Kaser VPN." --prerelease
-          gh release delete latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create latest out/*.apk out/update.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kaser Lab (latest, used by in-app updates)" --notes "Always the newest Kaser Lab build. The app reads update.json from here." --prerelease
+          # The installed Lab apps read update.json from the `latest` release, so it must never be
+          # deleted: a failure between a delete and a recreate leaves every phone with no update
+          # channel. Create it once, then replace the files inside it.
+          if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kaser Lab (latest, used by in-app updates)" --notes "Always the newest Kaser Lab build. The app reads update.json from here." --prerelease
+          fi
+          gh release upload latest out/*.apk out/update.json --repo "$GITHUB_REPOSITORY" --clobber
+          # Only then drop assets that are not part of this build, so a stale file cannot be offered.
+          keep=" $(cd out && ls) "
+          gh release view latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | while read -r name; do
+            case "$keep" in
+              *" $name "*) ;;
+              *) gh release delete-asset latest "$name" --repo "$GITHUB_REPOSITORY" --yes ;;
+            esac
+          done

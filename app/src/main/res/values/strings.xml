@@ -239,4 +239,7 @@
     <string name="update_no_abi">此版本没有适配当前设备的 APK。</string>
     <string name="tile_label">Kaser Lab</string>
     <string name="panel_offline_hint">VPN 未连接。连接后可切换节点或测试延迟。</string>
+    <string name="panel_refresh_ok">已更新：%1$d 个配置</string>
+    <string name="panel_refresh_failed">刷新失败：%1$s</string>
+    <string name="panel_refresh_not_active">已更新 %1$d 个配置，但 Kaser 面板配置不是当前配置，请在“配置”页切换。</string>
 </resources>

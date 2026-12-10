@@ -160,15 +160,21 @@ jobs:
           FIREBASE_RELEASE_JSON: ${{ secrets.FIREBASE_RELEASE_GOOGLE_SERVICES_JSON }}
         run: |
           rm -rf app/build/outputs/apk
-          : "${FIREBASE_RELEASE_JSON:?Set FIREBASE_RELEASE_GOOGLE_SERVICES_JSON to the production Android app configuration}"
-          mkdir -p app/src/release
-          printf '%s' "$FIREBASE_RELEASE_JSON" > app/src/release/google-services.json
-          ./gradlew --build-cache -PuploadFirebaseMapping=true app:assembleRelease :app:packageKernelSuModule
+          # A missing Firebase config is not a reason to fail the build: the app builds and runs
+          # without it, only the Crashlytics mapping upload is lost. Skip those parts and say so.
+          if [ -n "$FIREBASE_RELEASE_JSON" ]; then
+            mkdir -p app/src/release
+            printf '%s' "$FIREBASE_RELEASE_JSON" > app/src/release/google-services.json
+            ./gradlew --build-cache -PuploadFirebaseMapping=true app:assembleRelease :app:packageKernelSuModule
 
-          ./gradlew :app:generateCrashlyticsSymbolFileRelease
-          # Check the actual APK against the unstripped Cargo outputs before uploading symbols.
-          bash .github/verify-native-symbols.sh release
-          ./gradlew :app:uploadCrashlyticsSymbolFileRelease
+            ./gradlew :app:generateCrashlyticsSymbolFileRelease
+            # Check the actual APK against the unstripped Cargo outputs before uploading symbols.
+            bash .github/verify-native-symbols.sh release
+            ./gradlew :app:uploadCrashlyticsSymbolFileRelease
+          else
+            echo "FIREBASE_RELEASE_GOOGLE_SERVICES_JSON is not set: building the release APKs without Crashlytics uploads"
+            ./gradlew --build-cache app:assembleRelease :app:packageKernelSuModule
+          fi
 
       - name: Show local compiler cache statistics
         run: sccache --show-stats

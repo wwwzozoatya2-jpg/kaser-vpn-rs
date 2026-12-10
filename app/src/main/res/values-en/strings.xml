@@ -240,5 +240,8 @@
     <string name="update_no_abi">This release has no APK compatible with your device.</string>
     <string name="tile_label">Kaser Lab</string>
     <string name="panel_offline_hint">VPN is off. Connect to switch servers or test delays.</string>
+    <string name="panel_refresh_ok">Panel updated: %1$d configs</string>
+    <string name="panel_refresh_failed">Refresh failed: %1$s</string>
+    <string name="panel_refresh_not_active">Panel updated: %1$d configs, but the Kaser panel profile is not the active one. Switch to it in Profile.</string>
 </resources>
 

@@ -160,6 +160,12 @@ jobs:
           FIREBASE_RELEASE_JSON: ${{ secrets.FIREBASE_RELEASE_GOOGLE_SERVICES_JSON }}
         run: |
           rm -rf app/build/outputs/apk
+          # No release keystore in this repository: the app falls back to the debug key when
+          # KEYSTORE_FILE is unset, so drop the empty path instead of failing on it.
+          if [ ! -s keystore.jks ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "No release keystore configured: release APKs are signed with the debug key"
+            unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          fi
           # A missing Firebase config is not a reason to fail the build: the app builds and runs
           # without it, only the Crashlytics mapping upload is lost. Skip those parts and say so.
           if [ -n "$FIREBASE_RELEASE_JSON" ]; then

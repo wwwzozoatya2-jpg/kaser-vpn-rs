@@ -8,6 +8,9 @@ on:
         required: true
         default: 'lab-v0.1'
 
+permissions:
+  contents: write
+
 defaults:
   run:
     shell: bash
@@ -181,12 +184,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          gh release create "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --title "Kaser Lab $TAG" --notes "Experimental Rust-core build (clash-rs). Separate app, installs next to Kaser VPN." --prerelease
           # The installed Lab apps read update.json from the `latest` release, so it must never be
           # deleted: a failure between a delete and a recreate leaves every phone with no update
-          # channel. Create it once, then replace the files inside it.
+          # channel. Make sure it exists first, then replace the files inside it.
           if ! gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kaser Lab (latest, used by in-app updates)" --notes "Always the newest Kaser Lab build. The app reads update.json from here." --prerelease
+          fi
+          # Re-running the same tag must top the release up instead of dying on a duplicate tag.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" out/*.apk --repo "$GITHUB_REPOSITORY" --title "Kaser Lab $TAG" --notes "Experimental Rust-core build (clash-rs). Separate app, installs next to Kaser VPN." --prerelease
           fi
           gh release upload latest out/*.apk out/update.json --repo "$GITHUB_REPOSITORY" --clobber
           # Only then drop assets that are not part of this build, so a stale file cannot be offered.

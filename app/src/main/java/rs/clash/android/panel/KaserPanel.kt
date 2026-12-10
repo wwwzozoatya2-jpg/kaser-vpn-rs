@@ -55,7 +55,11 @@ object KaserPanel {
 			requestMethod = method
 			connectTimeout = 15000
 			readTimeout = 20000
+			// A refresh must hit the panel, never a cached copy or a 304 of the old list.
+			useCaches = false
 			setRequestProperty("User-Agent", "KaserLab/0.2")
+			setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+			setRequestProperty("Pragma", "no-cache")
 		}
 
 	private fun describe(e: Exception): String {
@@ -75,7 +79,7 @@ object KaserPanel {
 			if (regCode !in 200..299) return Result.Failure("Register failed (HTTP $regCode)")
 			val approved = runCatching { JSONObject(reg.inputStream.bufferedReader().readText()).optBoolean("approved", false) }.getOrDefault(false)
 			reg.disconnect()
-			val sub = open("$BASE/sub?id=$id&token=$token", "GET")
+			val sub = open("$BASE/sub?id=$id&token=$token&t=${System.currentTimeMillis()}", "GET")
 			val code = sub.responseCode
 			if (code == 403) {
 				sub.disconnect()

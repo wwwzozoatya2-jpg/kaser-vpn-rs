@@ -25,6 +25,7 @@ import rs.clash.android.model.Profile
 import rs.clash.android.model.ProfileListJson
 import rs.clash.android.model.ProfileType
 import rs.clash.android.panel.KaserPanel
+import rs.clash.android.panel.PanelSyncBus
 import rs.clash.android.ui.snackbar.SnackbarController
 import uniffi.clash_android_ffi.DownloadProgress
 import uniffi.clash_android_ffi.DownloadProgressCallback
@@ -140,6 +141,16 @@ class ProfileViewModel(
 	init {
 		savedFilePath = prefs.getString("profile_path", null)
 		// Load profiles list
+		loadProfiles()
+		// A panel refresh on the Proxy tab rewrites the profile and its list entry.
+		viewModelScope.launch {
+			PanelSyncBus.changes.collect { reloadProfiles() }
+		}
+	}
+
+	/** Re-reads the saved profile list after another tab changed it. */
+	private fun reloadProfiles() {
+		savedFilePath = prefs.getString("profile_path", null)
 		loadProfiles()
 	}
 
@@ -448,6 +459,7 @@ class ProfileViewModel(
 			profiles.add(active)
 		}
 		panelStatus = "Synced: $count configs"
+		PanelSyncBus.notifyChanged()
 	}
 
 	fun addRemoteProfile(

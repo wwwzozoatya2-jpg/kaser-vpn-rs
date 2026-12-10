@@ -28,6 +28,9 @@ import rs.clash.android.data.AppData
 import rs.clash.android.data.OfflineProxies
 import rs.clash.android.data.ProxyInfo
 import rs.clash.android.data.ProxyRepository
+import rs.clash.android.panel.PanelProfile
+import rs.clash.android.panel.PanelSyncBus
+import rs.clash.android.ui.snackbar.SnackbarController
 import rs.clash.android.service.VpnController
 import rs.clash.android.service.coreReadyChanges
 
@@ -111,6 +114,12 @@ class PanelViewModel(
 			}
 		}
 		if (!vpn.session.value.coreReady) loadOfflineGroups()
+		// A panel sync on the Profile tab rewrites the profile; rebuild this list from it.
+		viewModelScope.launch {
+			PanelSyncBus.changes.collect {
+				if (vpn.session.value.coreReady) refreshProxies() else loadOfflineGroups(force = true)
+			}
+		}
 	}
 
 	private fun updateRunningState(enabled: Boolean) {
@@ -121,15 +130,48 @@ class PanelViewModel(
 	}
 
 	/** Keep the panel's servers listed while the VPN is off, so the tab is never blank. */
-	private fun loadOfflineGroups() {
+	private fun loadOfflineGroups(force: Boolean = false) {
 		viewModelScope.launch {
 			val proxies = withContext(Dispatchers.IO) { OfflineProxies.load(Global.application) }
-			state.update { current -> if (current.isVpnRunning || proxies.isEmpty()) current else current.copy(proxies = proxies) }
+			state.update { current ->
+				when {
+					current.isVpnRunning -> current
+					proxies.isEmpty() && !force -> current
+					else -> current.copy(proxies = proxies)
+				}
+			}
 		}
 	}
 
 	fun onAction(action: PanelAction) {
+		// Refresh is a panel fetch, so it must run even with the VPN off and without a page observer.
+		if (action == PanelAction.Refresh) {
+			viewModelScope.launch { refreshPanel() }
+			return
+		}
 		actions.tryEmit(action)
+	}
+
+	/** Pulls the panel now and rebuilds the list on screen from what came back. */
+	private suspend fun refreshPanel() {
+		val context = Global.application
+		val result = PanelProfile.refreshNow(context)
+		val error = result.exceptionOrNull()
+		if (error != null) {
+			SnackbarController.showMessage(context.getString(R.string.panel_refresh_failed, error.message.orEmpty()))
+			return
+		}
+		val written = result.getOrThrow()
+		when {
+			!written.active ->
+				SnackbarController.showMessage(context.getString(R.string.panel_refresh_not_active, written.count))
+			written.changed && vpn.session.value.coreReady -> {
+				// The running core still holds the old config; restart it so the new servers are live.
+				restartVpnForConfigChange(context)?.let { SnackbarController.showMessage(it) }
+			}
+			else -> SnackbarController.showMessage(context.getString(R.string.panel_refresh_ok, written.count))
+		}
+		if (vpn.session.value.coreReady) refreshProxies() else loadOfflineGroups(force = true)
 	}
 
 	/** Hidden/stopped pages have no action subscriber and cancel all outstanding work. */

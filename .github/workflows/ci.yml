@@ -225,8 +225,10 @@ jobs:
             LATEST_TAG=$(git tag -l "v*" --sort=-version:refname | head -n 1)
             
             if [ -z "$LATEST_TAG" ]; then
-              # No v* tag found, use all commits up to HEAD
-              echo "args=HEAD" >> $GITHUB_OUTPUT
+              # No v* tag exists yet, so give git-cliff the first commit as the range start:
+              # a bare HEAD is not a range it can parse, and this workflow has no v* tags.
+              ROOT=$(git rev-list --max-parents=0 HEAD | tail -n 1)
+              echo "args=${ROOT}..HEAD" >> $GITHUB_OUTPUT
             else
               echo "args=${LATEST_TAG}..HEAD" >> $GITHUB_OUTPUT
             fi

@@ -20,7 +20,7 @@ from clash_ui import ClashUi
 from ksu_manager import authorize
 
 ROOT = Path(__file__).resolve().parents[2]
-CLASH = "rs.clash.android.dev"
+CLASH = "com.kaser.vpn.lab.dev"
 TRAFFIC = "rs.clash.traffictest"
 TEST = f"{TRAFFIC}.test/androidx.test.runner.AndroidJUnitRunner"
 POOL = "fdfe:dcba:9876::1/64"

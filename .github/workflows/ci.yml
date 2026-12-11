@@ -326,8 +326,11 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md output/* LICENSE
           else
-            if gh release view latest >/dev/null; then
-              gh release delete latest --yes --cleanup-tag
+            # The rolling build of main is published as `dev`. `latest` belongs to the Kaser Lab
+            # app's update channel: it carries the Lab APKs and the update.json the installed
+            # apps read, so this job must never delete or overwrite it.
+            if gh release view dev >/dev/null; then
+              gh release delete dev --yes --cleanup-tag
             fi
-            gh release create latest --target "$GITHUB_SHA" --prerelease --title "测试构建" --notes-file CHANGELOG.md output/* LICENSE
+            gh release create dev --target "$GITHUB_SHA" --prerelease --title "测试构建" --notes-file CHANGELOG.md output/* LICENSE
           fi
